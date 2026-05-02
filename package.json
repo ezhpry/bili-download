@@ -1,0 +1,16 @@
+{
+  "name": "bili-download",
+  "version": "1.0.0",
+  "description": "a simple tool to download bilibili videos.",
+  "main": "main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "ezhpry",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.15.2",
+    "types": "^0.1.1"
+  },
+  "type": "module"
+}

@@ -68,24 +68,26 @@ function pickBest(streams) {
   return streams.sort((a, b) => b.id - a.id)[0]
 }
 
-async function downloadBiliVideo(bvid, outputDir = "./downloads") {
-  // 1. 获取视频信息
+async function resolveSources(bvid) {
   console.log("📡 正在获取视频信息...")
   const info = await getVideoInfo(bvid)
   console.log(`📺 标题: ${info.title}`)
 
-  // 2. 获取播放地址
   console.log("🔗 正在获取播放地址...")
   const play = await getVideoPlayUrl(bvid, info.cid)
 
-  // 3. 选取最佳画质和音质
   const video = pickBest(play.dash.video)
   const audio = pickBest(play.dash.audio)
   console.log(`🎬 视频流: ${video.codecs} (id=${video.id})`)
   console.log(`🎵 音频流: ${audio.codecs} (id=${audio.id})`)
 
-  // 4. 并行下载视频和音频
   const safeName = info.title.replace(/[\\/:*?"<>|]/g, "").trim()
+  return { safeName, video, audio }
+}
+
+async function downloadBiliVideo(sources, outputDir = "./downloads") {
+  const { safeName, video, audio } = sources
+
   console.log("⏳ 正在下载视频流和音频流...")
   const [videoPath, audioPath] = await Promise.all([
     downloadFile(video.baseUrl, outputDir, `${safeName}_video.m4s`),
@@ -93,12 +95,10 @@ async function downloadBiliVideo(bvid, outputDir = "./downloads") {
   ])
   console.log("✅ 下载完成")
 
-  // 5. 合并
   const outputPath = path.join(outputDir, `${safeName}.mp4`)
   console.log("🔧 正在合并...")
   await mergeVideoAndAudio(videoPath, audioPath, outputPath)
 
-  // 6. 清理临时文件
   fs.unlinkSync(videoPath)
   fs.unlinkSync(audioPath)
 
@@ -108,13 +108,15 @@ async function downloadBiliVideo(bvid, outputDir = "./downloads") {
 
 const HELP = [
   "用法:",
-  "  node main.js download <BV号>         下载视频",
-  "  node main.js download <BV号> --gif   下载并转为 GIF",
-  "  node main.js convert <src> <dest>    视频转 GIF",
+  "  node main.js download <BV号>          下载视频",
+  "  node main.js download <BV号> --gif    下载并转为 GIF",
+  "  node main.js download <BV号> --audio  仅下载音频",
+  "  node main.js convert <src> <dest>     视频转 GIF",
   "",
   "示例:",
   "  node main.js download BV1DKR3BJELr",
   "  node main.js download BV1DKR3BJELr --gif",
+  "  node main.js download BV1DKR3BJELr --audio",
   "  node main.js convert ./video.mp4 ./output.gif",
 ].join("\n")
 
@@ -122,7 +124,15 @@ async function cmdDownload(args) {
   const bvid = args[0]
   if (!bvid) throw new Error("请提供 BV 号\n\n" + HELP)
 
-  const outputPath = await downloadBiliVideo(bvid)
+  const sources = await resolveSources(bvid)
+
+  if (args.includes("--audio")) {
+    const audioPath = await downloadFile(sources.audio.baseUrl, "./downloads", `${sources.safeName}.m4a`)
+    console.log(`✨ 音频完成: ${audioPath}`)
+    return
+  }
+
+  const outputPath = await downloadBiliVideo(sources)
 
   if (args.includes("--gif")) {
     const gifPath = outputPath.replace(/\.mp4$/, ".gif")

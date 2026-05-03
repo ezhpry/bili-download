@@ -1,7 +1,7 @@
 import axios from "axios"
 import fs from "fs"
 import path from "path"
-import { mergeVideoAndAudio } from "./tool.js"
+import { mergeVideoAndAudio, convertVideoToGif } from "./tool.js"
 
 const API = {
   view: "https://api.bilibili.com/x/web-interface/view",
@@ -106,17 +106,61 @@ async function downloadBiliVideo(bvid, outputDir = "./downloads") {
   return outputPath
 }
 
+const HELP = [
+  "用法:",
+  "  node main.js download <BV号>         下载视频",
+  "  node main.js download <BV号> --gif   下载并转为 GIF",
+  "  node main.js convert <src> <dest>    视频转 GIF",
+  "",
+  "示例:",
+  "  node main.js download BV1DKR3BJELr",
+  "  node main.js download BV1DKR3BJELr --gif",
+  "  node main.js convert ./video.mp4 ./output.gif",
+].join("\n")
+
+async function cmdDownload(args) {
+  const bvid = args[0]
+  if (!bvid) throw new Error("请提供 BV 号\n\n" + HELP)
+
+  const outputPath = await downloadBiliVideo(bvid)
+
+  if (args.includes("--gif")) {
+    const gifPath = outputPath.replace(/\.mp4$/, ".gif")
+    console.log("🎞️ 正在转换为 GIF...")
+    await convertVideoToGif(outputPath, gifPath)
+    console.log(`✨ GIF 完成: ${gifPath}`)
+  }
+}
+
+async function cmdConvert(args) {
+  const [src, dest] = args
+  if (!src || !dest) throw new Error("请提供源文件和目标文件路径\n\n" + HELP)
+
+  console.log("🎞️ 正在转换为 GIF...")
+  await convertVideoToGif(src, dest)
+  console.log(`✨ GIF 完成: ${dest}`)
+}
+
+const commands = { download: cmdDownload, convert: cmdConvert }
+
 async function main() {
-  const bvid = process.argv[2]
-  if (!bvid) {
-    console.log("用法: node main.js <BV号>")
-    console.log("示例: node main.js BV1DKR3BJELr")
+  const [cmd, ...args] = process.argv.slice(2)
+
+  if (!cmd || cmd === "help") {
+    console.log(HELP)
+    process.exit(0)
+  }
+
+  const fn = commands[cmd]
+  if (!fn) {
+    console.error(`❌ 未知命令: ${cmd}\n\n${HELP}`)
     process.exit(1)
   }
+
   try {
-    await downloadBiliVideo(bvid)
+    await fn(args)
   } catch (err) {
-    console.error("❌ 下载失败:", err.message)
+    console.error("❌ 操作失败:", err.message)
     process.exit(1)
   }
 }

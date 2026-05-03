@@ -17,6 +17,8 @@ npm install
 
 需要安装 [FFmpeg](https://ffmpeg.org)。
 
+> 无需 B站 Cookie，默认画质。
+
 ## 使用
 
 ```bash
